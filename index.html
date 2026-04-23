@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#00ffcc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SOQ Monitor">
+<title>SOQ Mining Monitor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+:root {
+  --bg:#08090c; --card:#0e1117; --border:#1c2333;
+  --accent:#00ffcc; --orange:#ff6b35; --blue:#4d9fff;
+  --text:#dce8f5; --muted:#5a6a80; --red:#ff4d6d; --warn:#ffbb33;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,204,.012) 2px,rgba(0,255,204,.012) 4px);pointer-events:none;z-index:0}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;order:1;position:relative;z-index:1;-webkit-overflow-scrolling:touch}
+.page{display:none;padding:1rem 1rem 1.5rem;min-height:100%}
+.page.active{display:block}
+
+/* TAB BAR */
+.tabs{display:flex;background:var(--card);border-top:1px solid var(--border);flex-shrink:0;order:2;position:relative;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;padding:.6rem .4rem;gap:.2rem;cursor:pointer;border:none;background:none;color:var(--muted);transition:color .15s}
+.tab.active{color:var(--accent)}
+.tab-icon{font-size:1.3rem;line-height:1}
+.tab-lbl{font-size:.58rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+
+/* HEADER */
+.ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem;padding-bottom:.85rem;border-bottom:1px solid var(--border)}
+.logo{font-family:'JetBrains Mono',monospace;font-size:.95rem;font-weight:700;color:var(--accent)}
+.logo span{color:var(--muted);font-weight:400}
+.pill{display:flex;align-items:center;gap:.4rem;background:rgba(0,255,204,.08);border:1px solid rgba(0,255,204,.2);border-radius:20px;padding:.28rem .7rem;font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--accent)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--accent);animation:blink 1.5s infinite}
+.dot.warn{background:var(--warn);animation:blink .8s infinite}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 5px currentColor}50%{opacity:.3;box-shadow:none}}
+
+/* BANNER */
+.banner{border-radius:14px;padding:1rem 1.15rem;margin-bottom:.9rem;border:1px solid;display:flex;gap:.85rem;align-items:center}
+.banner.waiting{background:rgba(255,187,51,.06);border-color:rgba(255,187,51,.25)}
+.banner.live{background:rgba(0,255,204,.07);border-color:rgba(0,255,204,.35);animation:glow 2s infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 0 rgba(0,255,204,0)}50%{box-shadow:0 0 20px rgba(0,255,204,.15)}}
+.b-icon{font-size:1.7rem;flex-shrink:0}
+.b-title{font-size:.9rem;font-weight:800;margin-bottom:.15rem}
+.b-sub{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted)}
+
+/* CARDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.65rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.85rem .95rem;margin-bottom:.65rem}
+.card:last-child{margin-bottom:0}
+.c-lbl{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem}
+.c-val{font-family:'JetBrains Mono',monospace;font-size:1.35rem;font-weight:700;color:var(--accent);line-height:1;margin-bottom:.15rem}
+.c-val.or{color:var(--orange)}
+.c-val.bl{color:var(--blue)}
+.c-val.sm{font-size:.95rem}
+.c-sub{font-size:.7rem;color:var(--muted)}
+
+/* PROGRESS */
+.p-lbl{display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--muted);margin-bottom:.35rem}
+.p-bar{height:5px;background:var(--border);border-radius:10px;overflow:hidden}
+.p-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--blue));border-radius:10px;transition:width .6s ease}
+
+/* BUTTONS */
+.btn{border:none;border-radius:10px;padding:.72rem 1rem;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:800;cursor:pointer;transition:all .15s;width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem}
+.btn:active{transform:scale(.97)}
+.btn-g{background:var(--accent);color:#08090c}
+.btn-o{background:transparent;color:var(--accent);border:1px solid rgba(0,255,204,.3)}
+.btn-r{background:transparent;color:var(--red);border:1px solid rgba(255,77,109,.3)}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.65rem}
+
+/* LOG */
+.log-box{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:.65rem}
+.log-h{padding:.55rem .95rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.log-hl{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.log-clr{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--muted);background:none;border:none;cursor:pointer;padding:0}
+.log-body{max-height:150px;overflow-y:auto;padding:.55rem .95rem;font-family:'JetBrains Mono',monospace;font-size:.7rem;line-height:1.9}
+.le{display:flex;gap:.55rem}
+.lt{color:var(--muted);flex-shrink:0}
+.lm.ok{color:var(--accent)}
+.lm.warn{color:var(--warn)}
+.lm.err{color:var(--red)}
+.lm.info{color:var(--blue)}
+
+/* CHECKLIST */
+.cl-box{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:.65rem}
+.cl-h{padding:.6rem .95rem;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;display:flex;justify-content:space-between}
+.cl-item{display:flex;align-items:center;gap:.75rem;padding:.72rem .95rem;border-bottom:1px solid rgba(28,35,51,.6);cursor:pointer}
+.cl-item:last-child{border-bottom:none}
+.cl-item:active{background:rgba(0,255,204,.03)}
+.cl-chk{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.65rem;color:transparent;transition:all .15s}
+.cl-item.done .cl-chk{background:var(--accent);border-color:var(--accent);color:#08090c}
+.cl-item.done .cl-txt{color:var(--muted);text-decoration:line-through}
+.cl-txt{flex:1;font-size:.83rem}
+.cl-tag{font-family:'JetBrains Mono',monospace;font-size:.56rem;padding:2px 7px;border-radius:10px}
+.cl-tag.now{background:rgba(0,255,204,.1);color:var(--accent)}
+.cl-tag.launch{background:rgba(77,159,255,.1);color:var(--blue)}
+
+/* SETTINGS */
+.s-row{display:flex;align-items:center;justify-content:space-between;padding:.82rem 0;border-bottom:1px solid var(--border)}
+.s-row:last-child{border-bottom:none}
+.s-lbl{font-size:.85rem;font-weight:700}
+.s-sub{font-size:.72rem;color:var(--muted);margin-top:.12rem}
+.s-input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.48rem .72rem;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.82rem;width:100px;text-align:right;outline:none}
+.s-input:focus{border-color:var(--accent)}
+.toggle{width:44px;height:25px;background:var(--border);border-radius:13px;position:relative;cursor:pointer;border:none;transition:background .2s;flex-shrink:0}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;width:19px;height:19px;border-radius:50%;background:white;top:3px;left:3px;transition:left .2s}
+.toggle.on::after{left:22px}
+
+/* INSTALL PAGE */
+.i-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:.65rem}
+.i-title{font-size:.9rem;font-weight:800;margin-bottom:.5rem}
+.i-text{font-size:.8rem;color:var(--muted);line-height:1.7}
+.i-text strong{color:var(--text)}
+.i-step{display:flex;gap:.7rem;padding:.48rem 0;font-size:.8rem;color:var(--muted);border-bottom:1px solid rgba(28,35,51,.5)}
+.i-step:last-child{border-bottom:none}
+.i-step strong{color:var(--text)}
+.i-n{width:20px;height:20px;border-radius:50%;background:rgba(0,255,204,.1);border:1px solid rgba(0,255,204,.3);color:var(--accent);font-size:.62rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'JetBrains Mono',monospace}
+.sec{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin:.9rem 0 .55rem}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+</style>
+</head>
+<body>
+
+<div class="content">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="p-home">
+    <div class="ph">
+      <div class="logo">SOQ<span>/</span>MONITOR</div>
+      <div class="pill"><div class="dot on" id="liveDot"></div><span id="liveLabel">ACTIEF</span></div>
+    </div>
+
+    <div class="banner waiting" id="banner">
+      <div class="b-icon" id="bIcon">⏳</div>
+      <div>
+        <div class="b-title" id="bTitle">Wachten op genesis...</div>
+        <div class="b-sub" id="bSub">Nog niet gecheckt</div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">Checks gedaan</div>
+        <div class="c-val" id="checkCount">0</div>
+        <div class="c-sub">GitHub checks</div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">Volgende check</div>
+        <div class="c-val bl sm" id="nextCheck">—</div>
+        <div class="c-sub">automatisch</div>
+      </div>
+    </div>
+    <div class="g2">
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">Mining dag</div>
+        <div class="c-val or" id="mDay">—</div>
+        <div class="c-sub">van 60</div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">SOQ gemined</div>
+        <div class="c-val sm" id="soqVal">0</div>
+        <div class="c-sub">totaal</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:.65rem">
+      <div class="c-lbl">60-dagenvenster</div>
+      <div class="p-lbl"><span id="pDays">Dag 0 van 60</span><span id="pPct">0%</span></div>
+      <div class="p-bar"><div class="p-fill" id="pFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="btn-grid">
+      <button class="btn btn-g" id="startBtn" onclick="startMonitor()">▶ Starten</button>
+      <button class="btn btn-r" onclick="stopMonitor()">■ Stoppen</button>
+    </div>
+
+    <div class="log-box">
+      <div class="log-h">
+        <div class="log-hl">Activiteitenlog</div>
+        <button class="log-clr" onclick="clearLog()">wissen</button>
+      </div>
+      <div class="log-body" id="logBody">
+        <div class="le"><span class="lt">--:--</span><span class="lm info">Druk op ▶ Starten om te beginnen.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLIST -->
+  <div class="page" id="p-check">
+    <div class="ph">
+      <div class="logo">CHECKLIST</div>
+      <div class="pill"><span id="clProg">0/6</span></div>
+    </div>
+    <div class="cl-box">
+      <div class="cl-h"><span>Jouw voorbereiding</span><span id="clPct">0%</span></div>
+      <div class="cl-item" id="c1" onclick="toggleCheck('c1')"><div class="cl-chk">✓</div><div class="cl-txt">Account aangemaakt op MiningRigRentals</div><span class="cl-tag now">Nu</span></div>
+      <div class="cl-item" id="c2" onclick="toggleCheck('c2')"><div class="cl-chk">✓</div><div class="cl-txt">Account aangemaakt op NiceHash</div><span class="cl-tag now">Nu</span></div>
+      <div class="cl-item" id="c3" onclick="toggleCheck('c3')"><div class="cl-chk">✓</div><div class="cl-txt">Soqushield wallet klaar</div><span class="cl-tag now">Nu</span></div>
+      <div class="cl-item" id="c4" onclick="toggleCheck('c4')"><div class="cl-chk">✓</div><div class="cl-txt">Budget gestort op huurplatform</div><span class="cl-tag now">Nu</span></div>
+      <div class="cl-item" id="c5" onclick="toggleCheck('c5')"><div class="cl-chk">✓</div><div class="cl-txt">Mining pool gevonden & ingesteld</div><span class="cl-tag launch">Bij lancering</span></div>
+      <div class="cl-item" id="c6" onclick="toggleCheck('c6')"><div class="cl-chk">✓</div><div class="cl-txt">Hashrate gehuurd en actief</div><span class="cl-tag launch">Bij lancering</span></div>
+    </div>
+    <div class="card">
+      <div class="c-lbl">SOQ bijwerken</div>
+      <div style="display:flex;gap:.65rem;margin-top:.5rem">
+        <input type="number" id="soqInput" placeholder="SOQ totaal" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.55rem .75rem;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.82rem;outline:none" oninput="saveSoq()">
+        <input type="number" id="dayInput" placeholder="Dag" min="0" max="60" style="width:65px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:.55rem .6rem;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.82rem;outline:none;text-align:center" oninput="saveDay()">
+      </div>
+      <div style="font-size:.68rem;color:var(--muted);margin-top:.4rem">SOQ totaal · Mining dag (1–60)</div>
+    </div>
+  </div>
+
+  <!-- INSTELLINGEN -->
+  <div class="page" id="p-settings">
+    <div class="ph"><div class="logo">INSTELLINGEN</div></div>
+    <div class="card">
+      <div class="s-row">
+        <div><div class="s-lbl">Meldingen</div><div class="s-sub" id="notifSub">Tik om in te schakelen</div></div>
+        <button class="toggle" id="notifBtn" onclick="toggleNotif()"></button>
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Check interval</div><div class="s-sub">Minuten tussen checks</div></div>
+        <input class="s-input" type="number" id="intervalIn" value="5" min="1" max="60" oninput="saveInterval()">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Netwerkaandeel (%)</div><div class="s-sub">Jouw % van totale hashrate</div></div>
+        <input class="s-input" type="number" id="shareIn" value="1" min="0.1" max="20" step="0.1" oninput="saveShare()">
+      </div>
+      <div class="s-row">
+        <div><div class="s-lbl">Dagelijks budget (€)</div><div class="s-sub">Uitgave per dag</div></div>
+        <input class="s-input" type="number" id="budgetIn" value="5" min="1" oninput="saveBudget()">
+      </div>
+    </div>
+    <div class="sec">Schatting</div>
+    <div class="g2">
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">Geschatte SOQ (60d)</div>
+        <div class="c-val sm" id="estSOQ">—</div>
+        <div class="c-sub">bij <span id="estPct">1</span>% netwerk</div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="c-lbl">Totaal budget</div>
+        <div class="c-val or sm" id="estBudget">€300</div>
+        <div class="c-sub">60 dagen</div>
+      </div>
+    </div>
+    <div style="margin-top:.9rem">
+      <button class="btn btn-r" onclick="resetAll()">🗑 Alles resetten</button>
+    </div>
+  </div>
+
+  <!-- INSTALLATIE -->
+  <div class="page" id="p-info">
+    <div class="ph"><div class="logo">INSTALLATIE</div></div>
+    <div class="i-card">
+      <div class="i-title">📱 App op je startscherm zetten</div>
+      <div class="i-text">Voeg deze pagina toe als app zodat hij werkt als een echte app — zonder browserbalk.</div>
+    </div>
+    <div class="sec">iPhone — Safari</div>
+    <div class="i-card">
+      <div class="i-step"><div class="i-n">1</div><div>Open deze pagina in <strong>Safari</strong></div></div>
+      <div class="i-step"><div class="i-n">2</div><div>Tik op het <strong>deel-icoontje</strong> (vierkantje met pijl omhoog) onderaan</div></div>
+      <div class="i-step"><div class="i-n">3</div><div>Scroll omlaag → tik <strong>"Zet op beginscherm"</strong></div></div>
+      <div class="i-step"><div class="i-n">4</div><div>Tik <strong>"Voeg toe"</strong> ✓</div></div>
+    </div>
+    <div class="sec">Android — Chrome</div>
+    <div class="i-card">
+      <div class="i-step"><div class="i-n">1</div><div>Open in <strong>Chrome</strong></div></div>
+      <div class="i-step"><div class="i-n">2</div><div>Tik op de <strong>drie puntjes</strong> rechtsboven</div></div>
+      <div class="i-step"><div class="i-n">3</div><div>Tik <strong>"App installeren"</strong> of <strong>"Toevoegen aan startscherm"</strong></div></div>
+      <div class="i-step"><div class="i-n">4</div><div>Tik <strong>"Installeren"</strong> ✓</div></div>
+    </div>
+    <div class="i-card" style="margin-top:.3rem">
+      <div class="i-title">⚙️ Hoe werkt de monitoring?</div>
+      <div class="i-text">De app checkt elke paar minuten <strong>automatisch GitHub</strong> op het genesis block. Zodra <strong>"genesis"</strong> of <strong>"mainnet"</strong> in een commit staat krijg je direct een melding.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" id="t-home" onclick="goTo('home')"><div class="tab-icon">📊</div><div class="tab-lbl">Dashboard</div></button>
+  <button class="tab" id="t-check" onclick="goTo('check')"><div class="tab-icon">✅</div><div class="tab-lbl">Checklist</div></button>
+  <button class="tab" id="t-settings" onclick="goTo('settings')"><div class="tab-icon">⚙️</div><div class="tab-lbl">Instellingen</div></button>
+  <button class="tab" id="t-info" onclick="goTo('info')"><div class="tab-icon">📱</div><div class="tab-lbl">Installatie</div></button>
+</div>
+
+<script>
+// ── NAVIGATIE ──
+function goTo(n){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('p-'+n).classList.add('active');
+  document.getElementById('t-'+n).classList.add('active');
+}
+
+// ── STATE ──
+let timer=null, cdTimer=null, checks=0, launched=localStorage.getItem('soq_launched')==='true', nextTime=null;
+const g=k=>localStorage.getItem(k), s=(k,v)=>localStorage.setItem(k,v);
+
+// Laad opgeslagen waarden
+document.getElementById('intervalIn').value = g('soq_iv')||'5';
+document.getElementById('shareIn').value    = g('soq_sh')||'1';
+document.getElementById('budgetIn').value   = g('soq_bg')||'5';
+document.getElementById('soqInput').value   = g('soq_mn')||'';
+document.getElementById('dayInput').value   = g('soq_dy')||'';
+checks = parseInt(g('soq_cc')||'0');
+document.getElementById('checkCount').textContent = checks;
+
+const savedCL = JSON.parse(g('soq_cl')||'[]');
+savedCL.forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('done')});
+updateCL(); updateDash(); updateEst();
+if(launched) setLiveUI();
+updateNotifUI();
+
+// ── MONITOR ──
+function startMonitor(){
+  if(timer) return;
+  const iv = parseInt(document.getElementById('intervalIn').value)*60000;
+  log('Monitor gestart — checkt elke '+document.getElementById('intervalIn').value+' min','ok');
+  document.getElementById('liveDot').className='dot on';
+  document.getElementById('liveLabel').textContent='ACTIEF';
+  document.getElementById('startBtn').textContent='✓ Actief';
+  doCheck();
+  timer=setInterval(()=>{doCheck();nextTime=Date.now()+iv;},iv);
+  nextTime=Date.now()+iv;
+  startCD();
+}
+
+function stopMonitor(){
+  if(!timer)return;
+  clearInterval(timer);clearInterval(cdTimer);timer=null;
+  log('Monitor gestopt','warn');
+  document.getElementById('liveDot').className='dot';
+  document.getElementById('liveLabel').textContent='GESTOPT';
+  document.getElementById('nextCheck').textContent='—';
+  document.getElementById('startBtn').textContent='▶ Starten';
+}
+
+function startCD(){
+  const iv=parseInt(document.getElementById('intervalIn').value)*60000;
+  nextTime=Date.now()+iv;
+  clearInterval(cdTimer);
+  cdTimer=setInterval(()=>{
+    const l=Math.max(0,nextTime-Date.now());
+    const m=Math.floor(l/60000), sec=Math.floor((l%60000)/1000);
+    document.getElementById('nextCheck').textContent=m+':'+sec.toString().padStart(2,'0');
+  },1000);
+}
+
+async function doCheck(){
+  checks++;
+  s('soq_cc',checks);
+  document.getElementById('checkCount').textContent=checks;
+  const t=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('bSub').textContent='Laatste check: '+t;
+  log('Check #'+checks+' — GitHub controleren...','info');
+  try{
+    const r=await fetch('https://api.github.com/repos/soqucoin/soqucoin/commits?per_page=3',
+      {headers:{Accept:'application/vnd.github.v3+json'}});
+    if(r.status===403){log('GitHub: rate limit — even wachten','warn');return;}
+    if(!r.ok){log('GitHub: fout '+r.status,'warn');return;}
+    const d=await r.json();
+    if(!d||!d[0])return;
+    const msg=d[0].commit.message;
+    const sha=d[0].sha.substring(0,7);
+    log('['+sha+'] "'+msg.substring(0,50)+'"','info');
+    const kw=['genesis','mainnet','launch','live','block 0','initial block'];
+    const hit=kw.find(k=>msg.toLowerCase().includes(k));
+    if(hit&&!launched){onLaunch('Keyword "'+hit+'" gevonden: '+msg);}
+    else if(!launched){log('Geen lancering gedetecteerd ✓','ok');}
+  }catch(e){log('Check mislukt — offline?','warn');}
+}
+
+function onLaunch(reason){
+  launched=true; s('soq_launched','true');
+  log('🚀 GENESIS GEDETECTEERD! '+reason,'ok');
+  setLiveUI();
+  if(Notification.permission==='granted'){
+    new Notification('🚀 SOQ IS GELANCEERD!',{body:'Ga nu hashrate huren op MiningRigRentals!',requireInteraction:true});
+  }
+}
+
+function setLiveUI(){
+  const b=document.getElementById('banner');
+  b.className='banner live';
+  document.getElementById('bIcon').textContent='🚀';
+  document.getElementById('bTitle').textContent='SOQ IS LIVE — Start nu!';
+  document.getElementById('bSub').textContent='Genesis gedetecteerd! Ga direct hashrate huren.';
+}
+
+// ── DASHBOARD UPDATE ──
+function updateDash(){
+  const day=parseInt(g('soq_dy')||'0'), soq=parseInt(g('soq_mn')||'0');
+  document.getElementById('mDay').textContent=day>0?day:'—';
+  document.getElementById('soqVal').textContent=soq>0?soq.toLocaleString('nl-NL'):'0';
+  const pct=Math.min(100,Math.round((day/60)*100));
+  document.getElementById('pFill').style.width=pct+'%';
+  document.getElementById('pDays').textContent='Dag '+day+' van 60';
+  document.getElementById('pPct').textContent=pct+'%';
+}
+
+// ── CHECKLIST ──
+function toggleCheck(id){
+  document.getElementById(id).classList.toggle('done');
+  s('soq_cl',JSON.stringify([...document.querySelectorAll('.cl-item.done')].map(e=>e.id)));
+  updateCL();
+}
+function updateCL(){
+  const tot=document.querySelectorAll('.cl-item').length;
+  const done=document.querySelectorAll('.cl-item.done').length;
+  document.getElementById('clProg').textContent=done+'/'+tot;
+  document.getElementById('clPct').textContent=Math.round((done/tot)*100)+'%';
+}
+
+// ── OPSLAAN ──
+function saveSoq(){s('soq_mn',document.getElementById('soqInput').value||'0');updateDash();}
+function saveDay(){s('soq_dy',document.getElementById('dayInput').value||'0');updateDash();}
+function saveInterval(){s('soq_iv',document.getElementById('intervalIn').value);}
+function saveShare(){s('soq_sh',document.getElementById('shareIn').value);updateEst();}
+function saveBudget(){s('soq_bg',document.getElementById('budgetIn').value);updateEst();}
+
+function updateEst(){
+  const sh=parseFloat(document.getElementById('shareIn').value)||1;
+  const bg=parseFloat(document.getElementById('budgetIn').value)||5;
+  document.getElementById('estSOQ').textContent=Math.round(86400*500000*(sh/100)).toLocaleString('nl-NL');
+  document.getElementById('estPct').textContent=sh;
+  document.getElementById('estBudget').textContent='€'+(bg*60).toLocaleString('nl-NL');
+}
+
+// ── NOTIFICATIES ──
+function toggleNotif(){
+  if(!('Notification' in window)){log('Meldingen niet ondersteund in deze browser','warn');return;}
+  Notification.requestPermission().then(p=>{
+    if(p==='granted'){s('soq_notif','granted');updateNotifUI();log('Meldingen ingeschakeld ✓','ok');}
+    else{log('Meldingen geweigerd','warn');}
+  });
+}
+function updateNotifUI(){
+  const on=Notification.permission==='granted';
+  document.getElementById('notifBtn').className='toggle'+(on?' on':'');
+  document.getElementById('notifSub').textContent=on?'Ingeschakeld ✓':'Tik om in te schakelen';
+}
+
+// ── RESET ──
+function resetAll(){
+  if(!confirm('Weet je zeker dat je alles wilt resetten?'))return;
+  ['soq_launched','soq_cc','soq_cl','soq_mn','soq_dy','soq_iv','soq_sh','soq_bg','soq_notif'].forEach(k=>localStorage.removeItem(k));
+  location.reload();
+}
+
+// ── LOG ──
+function log(msg,type=''){
+  const b=document.getElementById('logBody');
+  const t=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
+  const d=document.createElement('div');
+  d.className='le';
+  d.innerHTML='<span class="lt">'+t+'</span><span class="lm '+type+'">'+msg+'</span>';
+  b.appendChild(d);b.scrollTop=b.scrollHeight;
+  while(b.children.length>60)b.removeChild(b.firstChild);
+}
+function clearLog(){document.getElementById('logBody').innerHTML='';log('Log gewist','info');}
+</script>
+</body>
+</html>
